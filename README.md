@@ -54,6 +54,11 @@ That's it. Open `http://localhost:5173` in your browser.
 
 **Error handling:** The simulated API has a 15% failure rate. I did this on purpose so the error state is actually testable without having to break anything manually. Just refresh a few times and you'll see it.
 
+**Cart error handling:** Cart actions (add, remove, increase, decrease) are all run
+through a `cartService.js` that simulates a real async operation with a 10% random
+failure rate. If an action fails, the cart state is left unchanged and the user sees
+an error toast instead.
+
 **Search with debounce:** The search input is wired to a `useDebounce` hook that waits 300ms after the user stops typing before filtering. This is important for performance — you don't want to run a filter on every single keypress, especially once this hits a real API.
 
 **Product data:** I added extra fields to the sample data (category, condition, warranty, specs, description) to make the product detail page meaningful. The three products from the task spec are still there, just with more information.
