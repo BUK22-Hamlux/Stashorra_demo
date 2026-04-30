@@ -1,14 +1,21 @@
 import { useState, useMemo, useEffect } from "react";
 import { getProducts } from "../services/productService";
 import FilterSidebar from "../components/product/FilterSidebar";
-import ProductCard from "../components/Product/ProductCard";
-import { SlidersHorizontal } from "lucide-react";
+import ProductCard from "../components/product/ProductCard";
 import ProductSkeletonCard from "../components/product/ProductSkeletonCard";
+import useDebounce from "../hooks/useDebounce";
+import { SlidersHorizontal, Search } from "lucide-react";
 
 const ProductPage = () => {
   const [products, setProducts] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [priceRange, setPriceRange] = useState("All Prices");
+  const [sortBy, setSortBy] = useState("Featured");
+  const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
+
+  const debouncedSearch = useDebounce(searchQuery, 300);
 
   const loadProducts = async () => {
     setError(null);
@@ -17,7 +24,6 @@ const ProductPage = () => {
     try {
       const data = await getProducts();
       setProducts(data);
-      setError(null);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -29,28 +35,34 @@ const ProductPage = () => {
     loadProducts();
   }, []);
 
-  const [priceRange, setPriceRange] = useState("All Prices");
-  const [sortBy, setSortBy] = useState("Featured");
-  const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
   const filteredProducts = useMemo(() => {
     let result = [...products];
 
-    if (priceRange === "Under ₦500,000")
-      result = result.filter((p) => p.price < 500000);
-    else if (priceRange === "₦500,000 - ₦1,000,000")
-      result = result.filter((p) => p.price >= 500000 && p.price <= 1000000);
-    else if (priceRange === "Over ₦1,000,000")
-      result = result.filter((p) => p.price > 1000000);
+    if (debouncedSearch.trim()) {
+      result = result.filter((p) =>
+        p.name.toLowerCase().includes(debouncedSearch.toLowerCase()),
+      );
+    }
 
-    if (sortBy === "Price: Low to High")
+    if (priceRange === "Under ₦500,000") {
+      result = result.filter((p) => p.price < 500000);
+    } else if (priceRange === "₦500,000 - ₦1,000,000") {
+      result = result.filter((p) => p.price >= 500000 && p.price <= 1000000);
+    } else if (priceRange === "Over ₦1,000,000") {
+      result = result.filter((p) => p.price > 1000000);
+    }
+
+    if (sortBy === "Price: Low to High") {
       result.sort((a, b) => a.price - b.price);
-    if (sortBy === "Price: High to Low")
+    } else if (sortBy === "Price: High to Low") {
       result.sort((a, b) => b.price - a.price);
+    }
 
     return result;
-  }, [priceRange, sortBy, products]);
+  }, [debouncedSearch, priceRange, sortBy, products]);
 
   let content;
+
   if (loading) {
     content = (
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
@@ -62,10 +74,12 @@ const ProductPage = () => {
   } else if (error) {
     content = (
       <div className="text-center py-20 text-text/70">
-        <p>Error: {error}</p>
+        <p className="mb-4">
+          Something went wrong. Please check your connection and try again.
+        </p>
         <button
           onClick={loadProducts}
-          className="mt-4 px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600"
+          className="px-5 py-2 bg-primary text-white rounded-lg hover:brightness-110 transition-all"
         >
           Try again
         </button>
@@ -82,7 +96,13 @@ const ProductPage = () => {
   } else {
     content = (
       <div className="text-center py-20 text-text/70">
-        No products found matching these filters.
+        <p>
+          No products found
+          {debouncedSearch
+            ? ` for "${debouncedSearch}"`
+            : " matching these filters"}
+          .
+        </p>
       </div>
     );
   }
@@ -91,6 +111,22 @@ const ProductPage = () => {
     <div className="max-w-7xl mx-auto px-4 py-8">
       <div className="mb-8">
         <h1 className="text-4xl font-bold text-text">All Products</h1>
+      </div>
+
+      <div className="relative mb-6 max-w-md">
+        <Search
+          size={18}
+          className="absolute left-3 top-1/2 -translate-y-1/2 text-text/40"
+          aria-hidden="true"
+        />
+        <input
+          type="search"
+          placeholder="Search products..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          className="w-full pl-10 pr-4 py-2 border border-border-main rounded-lg bg-background text-text placeholder:text-text/40 focus:outline-none focus:ring-2 focus:ring-primary"
+          aria-label="Search products by name"
+        />
       </div>
 
       <div className="flex flex-col lg:flex-row gap-8">
@@ -123,12 +159,12 @@ const ProductPage = () => {
               id="sort-select"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
-              className="text-text bg-background border border-gray-200 rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer shadow-sm"
+              aria-label="Sort products"
+              className="text-text bg-background border border-gray-200 rounded-lg px-4 py-2 focus:ring-2 focus:ring-primary outline-none cursor-pointer shadow-sm"
             >
               <option>Featured</option>
               <option>Price: Low to High</option>
               <option>Price: High to Low</option>
-              <option>Highest Rated</option>
             </select>
           </div>
 
